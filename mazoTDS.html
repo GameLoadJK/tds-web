@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>TDS Estrategias Ultra+</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    body { 
+      font-family: 'Orbitron', sans-serif; 
+      background: #0f0f0f; 
+      color: #00ffcc; 
+      text-align: center; 
+      margin: 20px; 
+      transition: background 0.5s, color 0.5s;
+    }
+    h1 { text-shadow: 0 0 6px #0ff; transition: color 0.5s, text-shadow 0.5s; }
+    button, select, input {
+      background: #111; color: #0ff; border: 2px solid #0ff;
+      padding: 8px 12px; margin: 5px; border-radius: 6px; cursor: pointer;
+      transition: background 0.3s, color 0.3s, border-color 0.3s;
+    }
+    button:hover, select:hover, input:hover { background: #0ff; color: #000; }
+    #mazo, #mapas, #chat {
+      margin-top: 20px; padding: 15px; border: 1px solid #0ff; border-radius: 8px; background: #000;
+      transition: border-color 0.5s, background 0.5s;
+    }
+    .mazo-jugador, .mapa-lista {
+      margin: 8px; padding: 10px; border: 1px solid #0ff; border-radius: 6px; background: #111;
+      transition: background 0.3s, border-color 0.3s, color 0.3s;
+    }
+    .mapa-lista { display: inline-block; cursor: pointer; }
+    .mapa-oculto { color: #ff4444; border-color: #ff4444; }
+    .mapa-oculto:hover { background: #ff4444; color: #000; }
+    #bloqueo-torres button { margin: 3px; }
+    .bloqueada { background: #c00 !important; border-color: #f44 !important; color: #fff !important; }
+    #chat { text-align: left; max-height: 300px; overflow-y: auto; }
+    #chat p { margin: 5px; }
+    .user { color: #0f0; }
+    .ia { color: #ff0; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <h1 id="titulo">Generador de Mazo y Estrategias TDS</h1>
+  <div id="version">📅 Última actualización: Septiembre 2025 | Versión: 2.2.0</div>
+
+  <label for="modo-select">Modo:</label>
+  <select id="modo-select" onchange="cambiarModo()">
+    <option value="normal">Normal</option>
+    <option value="hardcore">Hardcore</option>
+    <option value="polluted">Polluted Wanted</option>
+    <option value="badlands2">Badlands II</option>
+    <option value="pizza">Pizza Party</option>
+    <option value="fallen">Fallen</option>
+  </select>
+
+  <label for="jugadores-select">Jugadores:</label>
+  <select id="jugadores-select">
+    <option value="1">1</option>
+    <option value="2">2</option>
+    <option value="3">3</option>
+    <option value="4">4</option>
+  </select>
+
+  <br><br>
+  <button onclick="mostrarMazo()">🎲 Mazo Aleatorio</button>
+  <button onclick="mostrarMazoIA()">🤖 Estrategia IA</button>
+  <button onclick="mostrarMapas()">🗺️ Mapas Disponibles</button>
+
+  <div id="mazo"></div>
+  <div id="mapas"></div>
+  <div id="bloqueo-torres"></div>
+
+  <h2>💬 Chat Estrategia IA</h2>
+  <div id="chat"></div>
+  <input type="text" id="inputChat" placeholder="Escribe tu pregunta..." />
+  <button onclick="enviarChat()">Enviar</button>
+  <button onclick="planCompleto()">📖 Plan Completo</button>
+
+  <script>
+    // ✅ Todas las torres incluyendo Crook Boss y versiones de oro
+    const todasLasTorres = [
+      "Scout","Sniper","Soldier","Farm","Commander","Minigunner","Ranger","DJ Booth","Turret","Pyromancer","Accelerator","Engineer",
+      "Elementalist","Snowballer","Cryo Ranger","Z.E.D.","Scarecrow","Flame Trooper","Relic","Cryo Helicopter","Ice Breaker",
+      "Biologist","Swarmer","Jester","Executioner","Crook Boss",
+      // 👇 Versiones de oro
+      "Scout (Gold)","Soldier (Gold)","Crook Boss (Gold)","Minigunner (Gold)","Pyromancer (Gold)","Cowboy (Gold)"
+    ];
+
+    const todasTorres = {
+      normal: [...todasLasTorres],
+      hardcore: [...todasLasTorres],
+      polluted: [...todasLasTorres],
+      badlands2: [...todasLasTorres],
+      pizza: [...todasLasTorres],
+      fallen: [...todasLasTorres]
+    };
+
+    // ✅ Mapas (Lost Soul en Pizza y Hidden Wave en Fallen)
+    const mapasPorModo = {
+      normal: ["Area 52","Derelict Outpost","Enchanted Forest","Honey Valley","Legacy Simplicity","Legacy Retro Zone","Musaceae Kingdom","Night Station","Crossroads"],
+      hardcore: ["Autumn Falling","Black Spot Exchange","Crossroads","Cyber City","Four Seasons","Harbor","Infernal Abyss","Medieval Times","Nether","Night Station","Wrecked Battlefield","Space City"],
+      fallen: ["Crossroads","Night Station","Four Seasons","Harbor","Enchanted Forest","Wrecked Battlefield","Hidden Wave 🔒 (oculto)"],
+      pizza: ["Pizza Party Arena","Lost Soul 🔒 (oculto)"]
+    };
+
+    // ✅ Estrategias guardadas
+    const estrategiasVideos = {
+      "hardcore-Cyber City-1": "https://www.youtube.com/watch?v=E6OT4hx5cVk",
+      "normal-Crossroads-1": "https://www.youtube.com/watch?v=_vpRUYlhAoI"
+    };
+
+    const mazosIA = {
+      normal: {1: [{ mazo: ["Farm","Commander","Crook Boss","Minigunner","Ranger"], video: estrategiasVideos["normal-Crossroads-1"] }]},
+      hardcore: {1: [{ mazo: ["Farm","Accelerator","Engineer","Commander","Minigunner (Gold)"], video: estrategiasVideos["hardcore-Cyber City-1"] }]}
+    };
+
+    let modoActual = "normal";
+    let torresDisponibles = [...todasTorres[modoActual]];
+    let torresBloqueadas = [];
+    let mapaSeleccionado = null;
+
+    // 🎨 Estilos por modo
+    const estilosPorModo = {
+      normal: { fondo: "#0f0f0f", texto: "#00ffcc", titulo: "#0ff", sombra: "0 0 6px #0ff", borde: "#0ff" },
+      hardcore: { fondo: "#2b0000", texto: "#ff4444", titulo: "#ff5555", sombra: "0 0 8px #f00", borde: "#ff4444" },
+      polluted: { fondo: "#1a2b1a", texto: "#88ff88", titulo: "#55ff55", sombra: "0 0 8px #0f0", borde: "#55ff55" },
+      badlands2: { fondo: "#3b2a1a", texto: "#ffcc88", titulo: "#ffaa55", sombra: "0 0 8px #ff8800", borde: "#ffaa55" },
+      pizza: { fondo: "#331a1a", texto: "#ff9999", titulo: "#ff5555", sombra: "0 0 8px #ff0000", borde: "#ff7777" },
+      fallen: { fondo: "#1a1a33", texto: "#aaaaff", titulo: "#7777ff", sombra: "0 0 8px #55f", borde: "#7777ff" }
+    };
+
+    function cambiarModo() {
+      modoActual = document.getElementById("modo-select").value;
+      torresDisponibles = [...(todasTorres[modoActual] || [])];
+      torresBloqueadas = [];
+      mostrarOpcionesBloqueo();
+      limpiarMazo(); limpiarMapas();
+
+      const estilo = estilosPorModo[modoActual] || estilosPorModo.normal;
+      document.body.style.background = estilo.fondo;
+      document.body.style.color = estilo.texto;
+
+      const titulo = document.getElementById("titulo");
+      titulo.style.color = estilo.titulo;
+      titulo.style.textShadow = estilo.sombra;
+
+      document.querySelectorAll("button, select, input, #mazo, #mapas, #chat, .mazo-jugador, .mapa-lista")
+        .forEach(el => {
+          el.style.borderColor = estilo.borde;
+          el.style.color = estilo.texto;
+        });
+    }
+
+    function mostrarOpcionesBloqueo() {
+      const cont = document.getElementById("bloqueo-torres");
+      cont.innerHTML = "<h3>Bloquear torres:</h3>";
+      torresDisponibles.forEach(torre => {
+        const btn = document.createElement("button");
+        btn.textContent = torre;
+        btn.onclick = () => {
+          if (torresBloqueadas.includes(torre)) {
+            torresBloqueadas = torresBloqueadas.filter(t => t !== torre);
+            btn.classList.remove("bloqueada");
+          } else {
+            torresBloqueadas.push(torre);
+            btn.classList.add("bloqueada");
+          }
+        };
+        cont.appendChild(btn);
+      });
+    }
+
+    function limpiarMazo(){ document.getElementById("mazo").innerHTML = ""; }
+    function limpiarMapas(){ document.getElementById("mapas").innerHTML = ""; }
+
+    function generarMazoAleatorio() {
+      const copia = torresDisponibles.filter(t => !torresBloqueadas.includes(t));
+      if (copia.length < 5) { alert("Debes dejar al menos 5 torres desbloqueadas."); return []; }
+      const mazo = [];
+      for (let i=0; i<5; i++){ const idx=Math.floor(Math.random()*copia.length); mazo.push(copia.splice(idx,1)[0]); }
+      return mazo;
+    }
+
+    function mostrarMazo() {
+      const jugadores = parseInt(document.getElementById("jugadores-select").value);
+      const cont = document.getElementById("mazo");
+      cont.innerHTML = "";
+      for (let j=1;j<=jugadores;j++){
+        const mz=generarMazoAleatorio(); if (mz.length===0) return;
+        cont.innerHTML += `<div class="mazo-jugador"><strong>Jugador ${j}:</strong> ${mz.join(", ")}</div>`;
+      }
+    }
+
+    function mostrarMazoIA() {
+      const jugadores = parseInt(document.getElementById("jugadores-select").value);
+      const cont = document.getElementById("mazo"); 
+      cont.innerHTML = "";
+
+      const opciones = mazosIA[modoActual] ? mazosIA[modoActual][jugadores] : null;
+
+      if (opciones && opciones.length > 0) {
+        opciones.forEach((jugador,index)=>{
+          cont.innerHTML += `<div class="mazo-jugador"><strong>Jugador ${index+1} (IA):</strong> 
+          ${jugador.mazo.join(", ")}<br>
+          <a href="${jugador.video}" target="_blank">🎥 Ver guía</a></div>`;
+        });
+        return;
+      }
+
+      const modo = modoActual;
+      const mapa = mapaSeleccionado ? mapaSeleccionado : "general";
+      const link5ouls = `https://www.youtube.com/results?search_query=Tower+Defense+Simulator+${modo}+${jugadores}+players+${mapa}+5ouls`;
+      const linkCrazrex = `https://www.youtube.com/results?search_query=Tower+Defense+Simulator+${modo}+${jugadores}+players+${mapa}+Crazrex`;
+
+      if (modo && jugadores) {
+        cont.innerHTML = `
+          <div class="mazo-jugador">
+            <strong>IA Actualizada:</strong><br>
+            📺 <a href="${link5ouls}" target="_blank">Buscar estrategias de 5ouls</a><br>
+            📺 <a href="${linkCrazrex}" target="_blank">Buscar estrategias de Crazrex</a>
+          </div>
+        `;
+      } else {
+        cont.innerHTML = `<p>❌ Lo siento, en este mapa aún no hay una estrategia clara.</p>`;
+      }
+    }
+
+    function mostrarMapas() {
+      const cont=document.getElementById("mapas"); cont.innerHTML="";
+      const lista=mapasPorModo[modoActual];
+      if(!lista){ cont.innerHTML="<p>No hay mapas para este modo.</p>"; return; }
+      lista.forEach(mapa=>{
+        const div=document.createElement("div");
+        div.className="mapa-lista";
+        div.textContent=mapa;
+        if (mapa.includes("Lost Soul") || mapa.includes("Hidden Wave")) div.classList.add("mapa-oculto");
+        div.onclick=()=>seleccionarMapa(mapa);
+        cont.appendChild(div);
+      });
+    }
+
+    function seleccionarMapa(mapa){
+      mapaSeleccionado=mapa;
+      const jugadores=document.getElementById("jugadores-select").value;
+      const key = `${modoActual}-${mapa}-${jugadores}`;
+      let link;
+      if (estrategiasVideos[key]) {
+        link = estrategiasVideos[key];
+      } else {
+        link=`https://www.youtube.com/results?search_query=Tower+Defense+Simulator+${modoActual}+${jugadores}+players+${mapa}+strategy`;
+      }
+      document.getElementById("mazo").innerHTML=`<p>📌 Mapa: <strong>${mapa}</strong> (${modoActual}, ${jugadores} jugadores)<br>
+      <a href="${link}" target="_blank">🎥 Estrategia en YouTube</a></p>`;
+    }
+
+    function enviarChat(){
+      const input=document.getElementById("inputChat");
+      const msg=input.value.trim(); if(!msg) return;
+      const chat=document.getElementById("chat");
+      chat.innerHTML+=`<p class="user">👤 Tú: ${msg}</p>`;
+      let resp="🤖 No entendí bien, ¿puedes repetir?";
+
+      const jugadores=parseInt(document.getElementById("jugadores-select").value);
+
+      if(mapaSeleccionado){
+        if(msg.toLowerCase().includes("tropa")) {
+          if(jugadores===1) {
+            if(modoActual==="hardcore" || mapaSeleccionado.includes("Hidden Wave") || mapaSeleccionado.includes("Lost Soul")) {
+              resp=`En ${mapaSeleccionado} recomiendo 🪙Farm, 🔫Minigunner (Gold), 🔫Ranger, 🎶DJ Booth, ⏳Commander y Crook Boss (Gold).`;
+            } else {
+              resp=`En ${mapaSeleccionado} recomiendo 🪙Farm, 🔫Minigunner, 🔫Ranger, 🎶DJ Booth, ⏳Commander y Crook Boss.`;
+            }
+          } else {
+            if(modoActual==="hardcore" || mapaSeleccionado.includes("Hidden Wave")) {
+              resp=`En ${mapaSeleccionado}, divide roles:\nJugador 1 🪙Farm\nJugador 2 🔫Daño temprano (Scout (Gold)/Soldier (Gold))\nJugador 3 🎶Soporte (DJ/Commander)\nJugador 4 🔫Daño tardío (Minigunner (Gold)/Ranger/Crook Boss (Gold)).`;
+            } else {
+              resp=`En ${mapaSeleccionado}, divide roles: Jugador 1 🪙Farm, Jugador 2 🔫Daño temprano (Scout/Minigunner), Jugador 3 🎶Soporte (DJ/Commander), Jugador 4 🔫Daño tardío (Ranger/Crook Boss).`;
+            }
+          }
+        }
+        else if(msg.toLowerCase().includes("colocar")) {
+          resp=`Coloca 🔫Minigunners en pasillos centrales de ${mapaSeleccionado}, 🎶DJ Booth en zona media, 🔫Rangers y Crook Boss al fondo, 🪙Farms en esquinas seguras.`;
+        }
+        else if(msg.toLowerCase().includes("ronda")) {
+          resp=`Estrategia en ${mapaSeleccionado}:\nR5 → 🔫Scout/Minigunner\nR12 → 🪙Mejora Farms\nR20 → ⏳Usa Commander\nR30+ → 🔫Mejora Minigunners, Crook Boss y usa habilidades`;
+        }
+        else if(mapaSeleccionado.includes("Lost Soul")) {
+          resp="⚠️ Este es un mapa oculto y muy difícil. Necesitas coordinación extrema y tropas de congelación (Cryo Ranger, Snowballer).";
+        }
+        else if(mapaSeleccionado.includes("Hidden Wave")) {
+          resp="⚠️ Hidden Wave es el desafío más difícil en Fallen. Solo se desbloquea si completas Fallen perfecto. Necesitas Accelerator, Minigunner (Gold), Ranger y Crook Boss (Gold) con soporte continuo (DJ, Commander).";
+        }
+      } else {
+        resp="Primero selecciona un mapa antes de pedir estrategia.";
+      }
+      chat.innerHTML+=`<p class="ia">${resp}</p>`;
+      chat.scrollTop=chat.scrollHeight; input.value="";
+    }
+
+    function planCompleto(){
+      if(!mapaSeleccionado){
+        alert("Primero selecciona un mapa.");
+        return;
+      }
+      const chat=document.getElementById("chat");
+      let plan=`📖 Plan Completo para ${mapaSeleccionado} (${modoActual}):\n
+R1-5 → 🔫Coloca Scouts / Minigunner\n
+R6-10 → 🪙Empieza Farms nivel 1\n
+R11-15 → 🔫Añade Crook Boss y sube Farms nivel 2\n
+R16-20 → 🎶Coloca DJ Booth y ⏳Commander\n
+R21-30 → 🔫Coloca Rangers, mejora Minigunners y Crook Boss\n
+R31-40+ → ⏳Coordina habilidades de Commander y DJ, mejora todo al máximo`;
+
+      if(mapaSeleccionado.includes("Hidden Wave") || mapaSeleccionado.includes("Lost Soul") || modoActual==="hardcore"){
+        plan+=`\n\n⚠️ Consejo extra: Usa versiones de oro si las tienes: Scout (Gold), Soldier (Gold), Crook Boss (Gold), Minigunner (Gold), Pyromancer (Gold) y Cowboy (Gold).`;
+      }
+
+      chat.innerHTML+=`<p class="ia">${plan}</p>`;
+      chat.scrollTop=chat.scrollHeight;
+    }
+
+    cambiarModo();
+  </script>
+</body>
+</html>
